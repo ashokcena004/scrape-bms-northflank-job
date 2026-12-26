@@ -975,83 +975,53 @@ def merge_data(all_dist_data, all_bms_data):
 # ── 4. BMS EXTRACTION ENGINE ─────────────────────────────────────────────────
 # =============================================================================
 class FastBmsScraper:
-    BROWSER_PROFILES = [
-        ("chrome124", '"Chromium";v="124", "Google Chrome";v="124", "Not-A.Brand";v="99"', '"Windows"'),
-        ("chrome131", '"Google Chrome";v="131", "Chromium";v="131", "Not_A Brand";v="24"', '"Windows"'),
-        ("chrome131", '"Google Chrome";v="131", "Chromium";v="131", "Not_A Brand";v="24"', '"macOS"'),
-        ("chrome120", '"Not_A Brand";v="8", "Chromium";v="120", "Google Chrome";v="120"', '"Windows"'),
-    ]
-    MAX_REQUESTS_PER_SESSION = 18  # Rotate proactively before the ~21-city / ~30-req WAF cap
+    MIN_REQUEST_INTERVAL = 0.55  # ~1.8 req/s across the IP; tune down to 0.35 if 0 blocks
 
     def __init__(self):
         self.bms_map = self._load_json(BMS_CONFIG_PATH)
         self.bms_processed_count = 0
         self.bms_total = 0
         self.counter_lock = threading.Lock()
+        self._rate_lock = threading.Lock()
+        self._last_req_ts = 0.0
         self._sessions = threading.local()
 
     def _load_json(self, filename):
         if not os.path.exists(filename): return {}
         with open(filename, "r", encoding="utf-8") as f: return json.load(f)
 
-    def _session_headers(self):
-        _, sec_ch_ua, platform = getattr(self._sessions, "profile", self.BROWSER_PROFILES[0])
+    def _pace(self):
+        with self._rate_lock:
+            now = time.monotonic()
+            wait = self.MIN_REQUEST_INTERVAL - (now - self._last_req_ts)
+            if wait > 0:
+                time.sleep(wait + random.uniform(0.02, 0.1))
+            self._last_req_ts = time.monotonic()
+
+    @staticmethod
+    def _session_headers():
+        # Let curl_cffi set User-Agent, sec-ch-ua, and sec-ch-ua-platform automatically
         return {
             "accept": "application/json, text/plain, */*",
             "accept-language": "en-US,en;q=0.9",
-            "sec-ch-ua": sec_ch_ua,
-            "sec-ch-ua-mobile": "?0",
-            "sec-ch-ua-platform": platform,
             "sec-fetch-dest": "empty",
             "sec-fetch-mode": "cors",
             "sec-fetch-site": "same-origin",
         }
 
-    def _warmup_headers(self):
-        _, sec_ch_ua, platform = getattr(self._sessions, "profile", self.BROWSER_PROFILES[0])
-        return {
-            "accept": "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8",
-            "accept-language": "en-US,en;q=0.9",
-            "sec-ch-ua": sec_ch_ua,
-            "sec-ch-ua-mobile": "?0",
-            "sec-ch-ua-platform": platform,
-            "sec-fetch-dest": "document",
-            "sec-fetch-mode": "navigate",
-            "sec-fetch-site": "none",
-            "sec-fetch-user": "?1",
-            "upgrade-insecure-requests": "1",
-        }
-
     def _create_session(self):
-        profile = random.choice(self.BROWSER_PROFILES)
-        self._sessions.profile = profile
-        self._sessions.req_count = 0
+        session = requests.Session(impersonate="chrome")
         try:
-            session = requests.Session(impersonate=profile[0])
-        except Exception:
-            session = requests.Session(impersonate="chrome120")
-        try:
-            session.get(
-                "https://in.bookmyshow.com/",
-                headers=self._warmup_headers(),
-                timeout=10,
-            )
+            session.get("https://in.bookmyshow.com/", timeout=10)
         except Exception:
             pass
         return session
 
     def _get_session(self):
         session = getattr(self._sessions, "session", None)
-        req_count = getattr(self._sessions, "req_count", 0)
-        if session is None or req_count >= self.MAX_REQUESTS_PER_SESSION:
-            if session is not None:
-                try:
-                    session.close()
-                except Exception:
-                    pass
+        if session is None:
             session = self._create_session()
             self._sessions.session = session
-        self._sessions.req_count = getattr(self._sessions, "req_count", 0) + 1
         return session
 
     def _refresh_session(self):
