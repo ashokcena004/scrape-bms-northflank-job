@@ -31,7 +31,7 @@ FORCE_UPDATE_ADVANCE = False  # If True, will update advance sales snapshot even
 
 
 # If getting rate limit errors, reduce the number of workers or increase the sleep time between requests.
-BMS_WORKERS = 3 # 10 also working flawlessly completing within 1 minute
+BMS_WORKERS = 1 # 10 also working flawlessly completing within 1 minute
 BMS_SLEEPTIME = 5 # seconds to wait after BMS Rate limit error before resuming
 
 DISTRICT_WORKERS = 5
