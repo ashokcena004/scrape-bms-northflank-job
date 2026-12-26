@@ -23,7 +23,7 @@ MERGE_GROSS_CALCULATION = "BMS_ONLY" # Gross basis used by Firebase analytics.
 UPLOAD_TO_FIREBASE = True
 
 RUN_BMS = True
-RUN_DISTRICT = True
+RUN_DISTRICT = False
 
 FORCE_UPDATE_ADVANCE = False  # If True, will update advance sales snapshot even if the show date is in the future. If False, will skip updating advance sales for future dates.
 
@@ -985,6 +985,8 @@ class FastBmsScraper:
         self._rate_lock = threading.Lock()
         self._last_req_ts = 0.0
         self._sessions = threading.local()
+        self._fallback_checked = False
+        self._cached_fallback_codes = []
 
     def _load_json(self, filename):
         if not os.path.exists(filename): return {}
@@ -1057,6 +1059,7 @@ class FastBmsScraper:
         alternative_codes = set()
         
         try:
+            self._pace()
             response = self._get_session().get(
                 url,
                 params=params,
@@ -1106,6 +1109,7 @@ class FastBmsScraper:
                     "referer": f"https://in.bookmyshow.com/explore/movies-{bms_code.lower()}",
                     "x-region-code": bms_code,
                 }
+                self._pace()
                 resp = session.get(
                     url, params=params, headers=request_headers, timeout=15
                 )
@@ -1251,7 +1255,16 @@ class FastBmsScraper:
 
         # --- DYNAMIC FALLBACK LOGIC ---
         if not all_city_results and not discovered_children:
-            fallback_codes = self._get_fallback_event_codes(base_event_code, bms_code)
+            with self.counter_lock:
+                should_fetch_fallback = not self._fallback_checked
+                fallback_codes = list(self._cached_fallback_codes)
+
+            if should_fetch_fallback:
+                fallback_codes = self._get_fallback_event_codes(base_event_code, bms_code)
+                with self.counter_lock:
+                    self._cached_fallback_codes = fallback_codes
+                    self._fallback_checked = True
+
             for alt_code in fallback_codes:
                 if alt_code in processed_codes: continue
                 processed_codes.add(alt_code)
@@ -1261,6 +1274,7 @@ class FastBmsScraper:
                 )
                 all_city_results.extend(alt_results)
                 discovered_children.update(alt_discovered)
+        # ------------------------------
         # ------------------------------
         
         for child_code, meta in discovered_children.items():
