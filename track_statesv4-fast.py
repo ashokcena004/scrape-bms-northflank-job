@@ -8,22 +8,19 @@ GLOBAL_MOVIE_SLUG = ""
 
 # Check bms_map.json under data folder for exact city names. If you want to track multiple cities, add them to the list below.
 TARGET_STATES = [
-    'Andaman And Nicobar', 'Andhra Pradesh', 'Arunachal Pradesh' 
+    'Andaman And Nicobar', 'Andhra Pradesh', 'Arunachal Pradesh', 'Assam', 'Bihar', 'Central Province', 'Chhattisgarh', 
+    'Dadra and Nagar Haveli and Daman & Diu', 'Delhi', 'Eastern Province', 'Goa', 'Gujarat', 'Haryana', 'Himachal Pradesh',
+    'Jammu And Kashmir', 'Jharkhand', 'Karnataka', 'Kerala', 'Ladakh', 'Madhya Pradesh', 'Maharashtra', 'Manipur', 'Meghalaya', 
+    'Mizoram', 'Nagaland', 'North Central Province', 'North Western Province', 'Northern Province', 'Odisha', 'Punjab', 
+    'Rajasthan', 'Sabaragamuwa Province', 'Sikkim', 'Southern Province', 'Tamil Nadu', 'Telangana', 'Tripura', 'Uttar Pradesh', 
+    'Uttarakhand', 'Uva Province', 'West Bengal', 'Western Province'
 ]
-    
-#     'Assam', 'Bihar', 'Central Province', 'Chhattisgarh', 
-#     'Dadra and Nagar Haveli and Daman & Diu', 'Delhi', 'Eastern Province', 'Goa', 'Gujarat', 'Haryana', 'Himachal Pradesh',
-#     'Jammu And Kashmir', 'Jharkhand', 'Karnataka', 'Kerala', 'Ladakh', 'Madhya Pradesh', 'Maharashtra', 'Manipur', 'Meghalaya', 
-#     'Mizoram', 'Nagaland', 'North Central Province', 'North Western Province', 'Northern Province', 'Odisha', 'Punjab', 
-#     'Rajasthan', 'Sabaragamuwa Province', 'Sikkim', 'Southern Province', 'Tamil Nadu', 'Telangana', 'Tripura', 'Uttar Pradesh', 
-#     'Uttarakhand', 'Uva Province', 'West Bengal', 'Western Province'
-# ]
 
 MERGE_GROSS_CALCULATION = "BMS_ONLY" # Gross basis used by Firebase analytics.
 UPLOAD_TO_FIREBASE = True
 
 RUN_BMS = True
-RUN_DISTRICT = False
+RUN_DISTRICT = True
 
 FORCE_UPDATE_ADVANCE = False  # If True, will update advance sales snapshot even if the show date is in the future. If False, will skip updating advance sales for future dates.
 
@@ -975,7 +972,7 @@ def merge_data(all_dist_data, all_bms_data):
 # ── 4. BMS EXTRACTION ENGINE ─────────────────────────────────────────────────
 # =============================================================================
 class FastBmsScraper:
-    MIN_REQUEST_INTERVAL = 0.55  # ~1.8 req/s across the IP; tune down to 0.35 if 0 blocks
+    MIN_REQUEST_INTERVAL = 1.05  # ~1.8 req/s across the IP; tune down to 0.35 if 0 blocks
 
     def __init__(self):
         self.bms_map = self._load_json(BMS_CONFIG_PATH)
