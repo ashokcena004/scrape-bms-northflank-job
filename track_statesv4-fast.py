@@ -972,7 +972,8 @@ def merge_data(all_dist_data, all_bms_data):
 # ── 4. BMS EXTRACTION ENGINE ─────────────────────────────────────────────────
 # =============================================================================
 class FastBmsScraper:
-    MIN_REQUEST_INTERVAL = 1.05  # ~1.8 req/s across the IP; tune down to 0.35 if 0 blocks
+    MIN_REQUEST_INTERVAL = 0.25
+    MAX_REQUESTS_PER_SESSION = 18  # ~1.8 req/s across the IP; tune down to 0.35 if 0 blocks
 
     def __init__(self):
         self.bms_map = self._load_json(BMS_CONFIG_PATH)
@@ -1009,6 +1010,7 @@ class FastBmsScraper:
         }
 
     def _create_session(self):
+        self._sessions.req_count = 0
         session = requests.Session(impersonate="chrome")
         try:
             session.get("https://in.bookmyshow.com/", timeout=10)
@@ -1018,9 +1020,16 @@ class FastBmsScraper:
 
     def _get_session(self):
         session = getattr(self._sessions, "session", None)
-        if session is None:
+        req_count = getattr(self._sessions, "req_count", 0)
+        if session is None or req_count >= self.MAX_REQUESTS_PER_SESSION:
+            if session is not None:
+                try:
+                    session.close()
+                except Exception:
+                    pass
             session = self._create_session()
             self._sessions.session = session
+        self._sessions.req_count = getattr(self._sessions, "req_count", 0) + 1
         return session
 
     def _refresh_session(self):
