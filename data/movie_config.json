@@ -1,0 +1,123 @@
+{
+  "jailer-2": {
+    "variants": [
+      {
+        "bms_event_code": "ET00518674",
+        "district_url": "https://www.district.in/movies/jailer-2-movie-tickets-MV187766",
+        "default_language": "Tamil"
+      }
+    ],
+    "poster_url": "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcSAT86_NaAaV-y8qwHz5J6_nngKRnoiyTlDJ2_E7IvjwgAMi3nEfVVwrA-x&s=10",
+    "cover_url": "https://images.ctfassets.net/0scfp84lysj4/5dIBtestjrz9G5hvVDnIW8/551596f383ebae36e915f19eb698a2b2/teqjvs_BACKDROP_2_1080px.jpg",
+    "release_date": "2026-10-15"
+  },
+  "ranabaali": {
+    "variants": [
+      {
+        "bms_event_code": "ET00483565",
+        "district_url": "https://www.district.in/movies/ranabaali-movie-tickets-MV214106",
+        "default_language": "Telugu"
+      }
+    ],
+    "poster_url": "https://cdn.district.in/movies-assets/images/cinema/Ranabaali--5abaa0c0-fb6e-11f0-bf01-f930e1e448f9.jpg?im=Resize,width=400",
+    "cover_url": "https://assets-in.bmscdn.com/discovery-catalog/events/et00483565-hkqmtchnva-landscape.jpg",
+    "release_date": "2026-10-16"
+  },
+  "ramayana": {
+    "variants": [
+      {
+        "bms_event_code": "ET00451914",
+        "district_url": "https://www.district.in/movies/ramayana-movie-tickets-MV176276",
+        "default_language": "Hindi"
+      }
+    ],
+    "poster_url": "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRBfalsoCg8tQK_vrqtrWV6-ABLukoy5dVQYu1kNOfSYa6H0-SxLoGZDnU&s=10",
+    "cover_url": "https://m.media-amazon.com/images/M/MV5BODRjNWFlMjUtYzFhNy00ZGNmLTgxYzktMGViMTMxN2RjODIwXkEyXkFqcGc@._V1_.jpg",
+    "release_date": "2026-11-05"
+  },
+  "aadarsha-kutumbam-house-no-47": {
+    "variants": [
+      {
+        "bms_event_code": "ET00475942",
+        "district_url": "https://www.district.in/movies/aadarsha-kutumbam-house-no-47-movie-tickets-MV211590",
+        "default_language": "Telugu"
+      }
+    ],
+    "poster_url": "https://in.bmscdn.com/events/moviecard/ET00475942.jpg",
+    "cover_url": "https://assets-in.bmscdn.com/discovery-catalog/events/et00475942-sxtgavdbzp-landscape.jpg",
+    "release_date": "2026-10-30"
+  },
+  "scene": {
+    "variants": [
+      {
+        "bms_event_code": "ET00516631",
+        "district_url": "https://www.district.in/movies/scene-movie-tickets-MV233181",
+        "default_language": "Tamil"
+      }
+    ],
+    "poster_url": "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRnj9XkbFhrGABEnU9hq4hk26ruwko85moabUEOcpRnSeg1i5aSfSN7yp4&s=10",
+    "cover_url": "https://i0.wp.com/indiaglitz.com/wp-content/uploads/2026/10/scene-first-single.jpg",
+    "release_date": "2026-11-06"
+  },
+  "om": {
+    "variants": [
+      {
+        "bms_event_code": "ET00504901",
+        "district_url": "https://www.district.in/movies/o-m-operation-mole-movie-tickets-MV225928",
+        "default_language": "Tamil"
+      }
+    ],
+    "poster_url": "https://m.media-amazon.com/images/M/MV5BNjY3ZDQzMzgtMWRhZS00OWYyLTk3ZjYtMzMzM2U2NmQ3MTAyXkEyXkFqcGc@._V1_.jpg",
+    "cover_url": "https://www.vellinakshatram.com/h-upload/2026/11/12/610374-om-movie-new-update-vellinakshatram.jpg",
+    "release_date": "2026-11-20"
+  },
+  "avengers-doomsday": {
+    "variants": [
+      {
+        "bms_event_code": "ET00439706",
+        "district_url": "https://www.district.in/movies/avengers-doomsday-movie-tickets-MV176735",
+        "default_language": "English"
+      }
+    ],
+    "poster_url": "https://static0.srcdn.com/wordpress/wp-content/uploads/sharedimages/2026/08/avengers-doomsday-poster.jpg?q=49&fit=contain&w=480&dpr=2",
+    "cover_url": "https://cdn.marvel.com/content/2x/avengersdoomsday_lob_mas_mob_03.webp",
+    "release_date": "2026-12-17"
+  },
+  "dune-part-3": {
+    "variants": [
+      {
+        "bms_event_code": "ET00491771",
+        "district_url": "https://www.district.in/movies/dune-part-three-movie-tickets-MV207332",
+        "default_language": "English"
+      }
+    ],
+    "poster_url": "https://m.media-amazon.com/images/M/MV5BNDhiOTAwMjktZDc0ZS00MzVmLWFkNzktOGEzZTdlNzcyNDAxXkEyXkFqcGc@._V1_.jpg",
+    "cover_url": "https://cdn.mos.cms.futurecdn.net/9pXQP4TmgPtb4PHyoQJhRj.jpg",
+    "release_date": "2026-12-17"
+  },
+  "dada": {
+    "variants": [
+      {
+        "bms_event_code": "ET00519984",
+        "district_url": "https://www.district.in/movies/dada-movie-tickets-MV224943",
+        "default_language": "Telugu"
+      }
+    ],
+    "poster_url": "https://cdn.district.in/movies-assets/images/cinema/dada-poster-8b4d6530-aa8a-11f1-a34f-db50dbb91d4f.jpg?im=Resize,width=400",
+    "cover_url": "https://static.toiimg.com/thumb/resizemode-4,width-1280,height-720,msid-133872446/133872446.jpg",
+    "release_date": "2026-12-24"
+  },
+  "kaaka": {
+    "variants": [
+      {
+        "bms_event_code": "ET00514022",
+        "district_url": "https://www.district.in/movies/kaaka-movie-tickets-MV231622",
+        "default_language": "Telugu"
+      }
+    ],
+    "poster_url": "https://m.media-amazon.com/images/M/MV5BNGRhMjdiNDEtMTY5NS00ZWQ1LWEwOGMtMjdlOWI5MzA4ZWRjXkEyXkFqcGc@._V1_.jpg",
+    "cover_url": "https://i.cdn.newsbytesapp.com/images/l144_4931795945653.jpg",
+    "release_date": "2027-01-13"
+  }
+
+}

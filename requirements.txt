@@ -1,0 +1,8 @@
+curl-cffi
+firebase-admin
+jellyfish
+openpyxl
+pycryptodome
+python-dotenv
+pytz
+rapidfuzz

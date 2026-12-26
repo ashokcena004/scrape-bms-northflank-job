@@ -1,0 +1,11 @@
+name = "bms-district-job-trigger"
+main = "src/index.js"
+compatibility_date = "2026-12-26"
+
+[vars]
+NORTHFLANK_PROJECT_ID = "replace-with-project-id"
+NORTHFLANK_JOB_ID = "replace-with-job-id"
+MOVIE_SLUG = "replace-with-movie-config-key"
+
+[triggers]
+crons = ["0 * * * *"]
