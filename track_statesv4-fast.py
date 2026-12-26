@@ -29,6 +29,20 @@ FORCE_UPDATE_ADVANCE = False  # If True, will update advance sales snapshot even
 
 # 🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢
 
+
+# If getting rate limit errors, reduce the number of workers or increase the sleep time between requests.
+BMS_WORKERS = 3 # 10 also working flawlessly completing within 1 minute
+BMS_SLEEPTIME = 5 # seconds to wait after BMS Rate limit error before resuming
+
+DISTRICT_WORKERS = 5
+DISTRICT_SLEEPTIME = 2 # base seconds to wait after District Rate limit error before resuming
+DISTRICT_CHUNK_SIZE = 200 # number of cities to process in each District batch
+DISTRICT_BATCH_PAUSE = 25 # seconds to pause between District batches
+
+DEEP_VENUE_MATCHING = True  # If True, the system will attempt to match venues using fuzzy logic and geographical proximity when no direct mapping exists. If False, only direct mappings will be considered.
+
+RETRY_COUNT = 10  # number of retry attempts for rate-limited cities (0 = no retry)
+
 import os
 import json
 import re
@@ -270,19 +284,6 @@ HAS_VARIANT_LIST = False
 MOVIE_VARIANTS = []
 MOVIE_METADATA = {}
 OUTPUT_MOVIE_ID = ""
-
-# If getting rate limit errors, reduce the number of workers or increase the sleep time between requests.
-BMS_WORKERS = 1 # 10 also working flawlessly completing within 1 minute
-BMS_SLEEPTIME = 5 # seconds to wait after BMS Rate limit error before resuming
-
-DISTRICT_WORKERS = 5
-DISTRICT_SLEEPTIME = 2 # base seconds to wait after District Rate limit error before resuming
-DISTRICT_CHUNK_SIZE = 200 # number of cities to process in each District batch
-DISTRICT_BATCH_PAUSE = 25 # seconds to pause between District batches
-
-DEEP_VENUE_MATCHING = True  # If True, the system will attempt to match venues using fuzzy logic and geographical proximity when no direct mapping exists. If False, only direct mappings will be considered.
-
-RETRY_COUNT = 10  # number of retry attempts for rate-limited cities (0 = no retry)
 
 # ⚠️ INDEPENDENT PHYSICAL MAP TOGGLES
 USE_PHYSICAL_MAP_BMS = False      
@@ -974,6 +975,14 @@ def merge_data(all_dist_data, all_bms_data):
 # ── 4. BMS EXTRACTION ENGINE ─────────────────────────────────────────────────
 # =============================================================================
 class FastBmsScraper:
+    BROWSER_PROFILES = [
+        ("chrome124", '"Chromium";v="124", "Google Chrome";v="124", "Not-A.Brand";v="99"', '"Windows"'),
+        ("chrome131", '"Google Chrome";v="131", "Chromium";v="131", "Not_A Brand";v="24"', '"Windows"'),
+        ("chrome131", '"Google Chrome";v="131", "Chromium";v="131", "Not_A Brand";v="24"', '"macOS"'),
+        ("chrome120", '"Not_A Brand";v="8", "Chromium";v="120", "Google Chrome";v="120"', '"Windows"'),
+    ]
+    MAX_REQUESTS_PER_SESSION = 18  # Rotate proactively before the ~21-city / ~30-req WAF cap
+
     def __init__(self):
         self.bms_map = self._load_json(BMS_CONFIG_PATH)
         self.bms_processed_count = 0
@@ -985,25 +994,46 @@ class FastBmsScraper:
         if not os.path.exists(filename): return {}
         with open(filename, "r", encoding="utf-8") as f: return json.load(f)
 
-    @staticmethod
-    def _session_headers():
+    def _session_headers(self):
+        _, sec_ch_ua, platform = getattr(self._sessions, "profile", self.BROWSER_PROFILES[0])
         return {
             "accept": "application/json, text/plain, */*",
             "accept-language": "en-US,en;q=0.9",
-            "sec-ch-ua": '"Not_A Brand";v="8", "Chromium";v="120", "Google Chrome";v="120"',
+            "sec-ch-ua": sec_ch_ua,
             "sec-ch-ua-mobile": "?0",
-            "sec-ch-ua-platform": '"Windows"',
+            "sec-ch-ua-platform": platform,
             "sec-fetch-dest": "empty",
             "sec-fetch-mode": "cors",
             "sec-fetch-site": "same-origin",
         }
 
+    def _warmup_headers(self):
+        _, sec_ch_ua, platform = getattr(self._sessions, "profile", self.BROWSER_PROFILES[0])
+        return {
+            "accept": "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8",
+            "accept-language": "en-US,en;q=0.9",
+            "sec-ch-ua": sec_ch_ua,
+            "sec-ch-ua-mobile": "?0",
+            "sec-ch-ua-platform": platform,
+            "sec-fetch-dest": "document",
+            "sec-fetch-mode": "navigate",
+            "sec-fetch-site": "none",
+            "sec-fetch-user": "?1",
+            "upgrade-insecure-requests": "1",
+        }
+
     def _create_session(self):
-        session = requests.Session(impersonate="chrome120")
+        profile = random.choice(self.BROWSER_PROFILES)
+        self._sessions.profile = profile
+        self._sessions.req_count = 0
+        try:
+            session = requests.Session(impersonate=profile[0])
+        except Exception:
+            session = requests.Session(impersonate="chrome120")
         try:
             session.get(
                 "https://in.bookmyshow.com/",
-                headers=self._session_headers(),
+                headers=self._warmup_headers(),
                 timeout=10,
             )
         except Exception:
@@ -1012,16 +1042,25 @@ class FastBmsScraper:
 
     def _get_session(self):
         session = getattr(self._sessions, "session", None)
-        if session is None:
+        req_count = getattr(self._sessions, "req_count", 0)
+        if session is None or req_count >= self.MAX_REQUESTS_PER_SESSION:
+            if session is not None:
+                try:
+                    session.close()
+                except Exception:
+                    pass
             session = self._create_session()
             self._sessions.session = session
+        self._sessions.req_count = getattr(self._sessions, "req_count", 0) + 1
         return session
 
     def _refresh_session(self):
-        """Discards flagged fingerprint and generates a fresh, clean browser session instantly."""
         session = getattr(self._sessions, "session", None)
         if session is not None:
-            session.close()
+            try:
+                session.close()
+            except Exception:
+                pass
         self._sessions.session = self._create_session()
 
     def get_bms_single_seat_layout(self, venue_code, session_id):
@@ -1091,19 +1130,20 @@ class FastBmsScraper:
         # High-speed retry logic: on 403/429, rotate session identity instantly without long sleeps
         for attempt in range(1, RETRY_COUNT + 1):
             try:
+                session = self._get_session()
                 request_headers = {
                     **self._session_headers(),
                     "referer": f"https://in.bookmyshow.com/explore/movies-{bms_code.lower()}",
                     "x-region-code": bms_code,
                 }
-                resp = self._get_session().get(
+                resp = session.get(
                     url, params=params, headers=request_headers, timeout=15
                 )
                 if resp.status_code in (403, 429):
                     if attempt < RETRY_COUNT:
                         logging.info(f"🟥🟥⚠️ BMS WAF Block ({resp.status_code}) for {city_name}. Rotating session identity (Attempt {attempt}/{RETRY_COUNT})...")
                         self._refresh_session()
-                        time.sleep(BMS_SLEEPTIME)  # Short pause to avoid immediate re-blocking
+                        time.sleep(BMS_SLEEPTIME * attempt + random.uniform(0.3, 1.0))  # Short pause to avoid immediate re-blocking
                         continue
                     else:
                         logging.info(f"🟥🟥❌ BMS Rate Limited for {city_name} ({resp.status_code}) after {RETRY_COUNT} attempts. Skipping.")
