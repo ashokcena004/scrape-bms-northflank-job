@@ -8,13 +8,17 @@ GLOBAL_MOVIE_SLUG = ""
 
 # Check bms_map.json under data folder for exact city names. If you want to track multiple cities, add them to the list below.
 TARGET_STATES = [
-    'Andaman And Nicobar', 'Andhra Pradesh', 'Arunachal Pradesh', 'Assam', 'Bihar', 'Central Province', 'Chhattisgarh', 
-    'Dadra and Nagar Haveli and Daman & Diu', 'Delhi', 'Eastern Province', 'Goa', 'Gujarat', 'Haryana', 'Himachal Pradesh',
-    'Jammu And Kashmir', 'Jharkhand', 'Karnataka', 'Kerala', 'Ladakh', 'Madhya Pradesh', 'Maharashtra', 'Manipur', 'Meghalaya', 
-    'Mizoram', 'Nagaland', 'North Central Province', 'North Western Province', 'Northern Province', 'Odisha', 'Punjab', 
-    'Rajasthan', 'Sabaragamuwa Province', 'Sikkim', 'Southern Province', 'Tamil Nadu', 'Telangana', 'Tripura', 'Uttar Pradesh', 
-    'Uttarakhand', 'Uva Province', 'West Bengal', 'Western Province'
+    'Andaman And Nicobar', 'Andhra Pradesh'
 ]
+    
+    
+#     'Arunachal Pradesh', 'Assam', 'Bihar', 'Central Province', 'Chhattisgarh', 
+#     'Dadra and Nagar Haveli and Daman & Diu', 'Delhi', 'Eastern Province', 'Goa', 'Gujarat', 'Haryana', 'Himachal Pradesh',
+#     'Jammu And Kashmir', 'Jharkhand', 'Karnataka', 'Kerala', 'Ladakh', 'Madhya Pradesh', 'Maharashtra', 'Manipur', 'Meghalaya', 
+#     'Mizoram', 'Nagaland', 'North Central Province', 'North Western Province', 'Northern Province', 'Odisha', 'Punjab', 
+#     'Rajasthan', 'Sabaragamuwa Province', 'Sikkim', 'Southern Province', 'Tamil Nadu', 'Telangana', 'Tripura', 'Uttar Pradesh', 
+#     'Uttarakhand', 'Uva Province', 'West Bengal', 'Western Province'
+# ]
 
 MERGE_GROSS_CALCULATION = "BMS_ONLY" # Gross basis used by Firebase analytics.
 UPLOAD_TO_FIREBASE = True
@@ -269,7 +273,7 @@ MOVIE_METADATA = {}
 OUTPUT_MOVIE_ID = ""
 
 # If getting rate limit errors, reduce the number of workers or increase the sleep time between requests.
-BMS_WORKERS = 10 # 10 also working flawlessly completing within 1 minute
+BMS_WORKERS = 3 # 10 also working flawlessly completing within 1 minute
 BMS_SLEEPTIME = 2 # seconds to wait after BMS Rate limit error before resuming
 
 DISTRICT_WORKERS = 5
