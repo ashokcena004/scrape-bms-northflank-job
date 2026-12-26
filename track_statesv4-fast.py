@@ -1,6 +1,4 @@
 # Set MOVIE_SLUG and optionally SHOW_DATE in the job environment.
-# Retry logic: Reset cookie and retry immediately after each failed request
-# When BMS is Rate limiting, try updating the chrome impersonate version to latest version and also the version in headers.
 # 🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢🟢
 
 SHOW_DATES = []
@@ -39,6 +37,7 @@ import threading
 import urllib.parse
 from collections import defaultdict
 from datetime import datetime, timedelta, timezone
+from email.utils import parsedate_to_datetime
 from concurrent.futures import ThreadPoolExecutor
 from base64 import b64decode
 import time
@@ -272,9 +271,12 @@ MOVIE_VARIANTS = []
 MOVIE_METADATA = {}
 OUTPUT_MOVIE_ID = ""
 
-# If getting rate limit errors, reduce the number of workers or increase the sleep time between requests.
-BMS_WORKERS = 3 # 10 also working flawlessly completing within 1 minute
-BMS_SLEEPTIME = 2 # seconds to wait after BMS Rate limit error before resuming
+# BMS uses a shared cooldown after 403/429 responses to avoid retry bursts.
+BMS_WORKERS = 2
+BMS_SLEEPTIME = 5
+BMS_403_COOLDOWN = 60
+BMS_MAX_ATTEMPTS = 3
+BMS_403_MAX_ATTEMPTS = 2
 
 DISTRICT_WORKERS = 5
 DISTRICT_SLEEPTIME = 2 # base seconds to wait after District Rate limit error before resuming
@@ -284,6 +286,53 @@ DISTRICT_BATCH_PAUSE = 25 # seconds to pause between District batches
 DEEP_VENUE_MATCHING = True  # If True, the system will attempt to match venues using fuzzy logic and geographical proximity when no direct mapping exists. If False, only direct mappings will be considered.
 
 RETRY_COUNT = 5  # number of retry attempts for rate-limited cities (0 = no retry)
+
+_bms_cooldown_lock = threading.Lock()
+_bms_cooldown_until = 0.0
+
+
+def _wait_for_bms_cooldown():
+    while True:
+        with _bms_cooldown_lock:
+            remaining = _bms_cooldown_until - time.monotonic()
+        if remaining <= 0:
+            return
+        time.sleep(remaining)
+
+
+def _schedule_bms_cooldown(response, status_code, attempt):
+    global _bms_cooldown_until
+
+    retry_after = response.headers.get("Retry-After")
+    retry_delay = None
+    if retry_after:
+        try:
+            retry_delay = max(0.0, float(retry_after))
+        except ValueError:
+            try:
+                retry_at = parsedate_to_datetime(retry_after)
+                if retry_at.tzinfo is None:
+                    retry_at = retry_at.replace(tzinfo=timezone.utc)
+                retry_delay = max(
+                    0.0,
+                    (retry_at - datetime.now(timezone.utc)).total_seconds(),
+                )
+            except (TypeError, ValueError, OverflowError):
+                retry_delay = None
+
+    if status_code == 403:
+        delay = max(BMS_403_COOLDOWN, retry_delay or 0.0)
+    elif retry_delay is not None:
+        delay = retry_delay
+    else:
+        delay = BMS_SLEEPTIME * (2 ** (attempt - 1))
+
+    with _bms_cooldown_lock:
+        _bms_cooldown_until = max(
+            _bms_cooldown_until,
+            time.monotonic() + delay,
+        )
+    return delay
 
 # ⚠️ INDEPENDENT PHYSICAL MAP TOGGLES
 USE_PHYSICAL_MAP_BMS = False      
@@ -1018,13 +1067,6 @@ class FastBmsScraper:
             self._sessions.session = session
         return session
 
-    def _refresh_session(self):
-        """Discards flagged fingerprint and generates a fresh, clean browser session instantly."""
-        session = getattr(self._sessions, "session", None)
-        if session is not None:
-            session.close()
-        self._sessions.session = self._create_session()
-
     def get_bms_single_seat_layout(self, venue_code, session_id):
         url = "https://services-in.bookmyshow.com/doTrans.aspx"
         payload = f"strCommand=GETSEATLAYOUT&strAppCode=WEB&strVenueCode={venue_code}&lngTransactionIdentifier=0&strParam1={session_id}&strParam2=WEB&strParam5=Y&strFormat=json"
@@ -1049,6 +1091,7 @@ class FastBmsScraper:
         alternative_codes = set()
         
         try:
+            _wait_for_bms_cooldown()
             response = self._get_session().get(
                 url,
                 params=params,
@@ -1074,6 +1117,14 @@ class FastBmsScraper:
                             # Add to set if it exists and isn't our default duplicate
                             if event_code and event_code != default_event_code:
                                 alternative_codes.add(event_code)
+            elif response.status_code in (403, 429):
+                delay = _schedule_bms_cooldown(response, response.status_code, 1)
+                logging.info(
+                    "BMS fallback endpoint returned %s for %s; pausing BMS requests for %.0f seconds.",
+                    response.status_code,
+                    bms_region_code,
+                    delay,
+                )
         except Exception as e:
             logging.debug(f"Error fetching fallback event codes for {bms_region_code}: {e}")
             
@@ -1089,41 +1140,61 @@ class FastBmsScraper:
         json_data = None
         errorCode = ""
 
-        # High-speed retry logic: on 403/429, rotate session identity instantly without long sleeps
-        for attempt in range(1, RETRY_COUNT + 1):
+        rate_limited = False
+        for attempt in range(1, BMS_MAX_ATTEMPTS + 1):
             try:
                 request_headers = {
                     **self._session_headers(),
                     "referer": f"https://in.bookmyshow.com/explore/movies-{bms_code.lower()}",
                     "x-region-code": bms_code,
                 }
+                _wait_for_bms_cooldown()
                 resp = self._get_session().get(
                     url, params=params, headers=request_headers, timeout=15
                 )
                 if resp.status_code in (403, 429):
-                    if attempt < RETRY_COUNT:
-                        logging.info(f"🟥🟥⚠️ BMS WAF Block ({resp.status_code}) for {city_name}. Rotating session identity (Attempt {attempt}/{RETRY_COUNT})...")
-                        self._refresh_session()
-                        time.sleep(BMS_SLEEPTIME)  # Short pause to avoid immediate re-blocking
+                    max_attempts = (
+                        BMS_403_MAX_ATTEMPTS
+                        if resp.status_code == 403
+                        else BMS_MAX_ATTEMPTS
+                    )
+                    delay = _schedule_bms_cooldown(
+                        resp, resp.status_code, attempt
+                    )
+                    if attempt < max_attempts:
+                        logging.info(
+                            "BMS returned %s for %s; pausing BMS requests for %.0f seconds before retry %s/%s.",
+                            resp.status_code,
+                            city_name,
+                            delay,
+                            attempt + 1,
+                            max_attempts,
+                        )
                         continue
                     else:
-                        logging.info(f"🟥🟥❌ BMS Rate Limited for {city_name} ({resp.status_code}) after {RETRY_COUNT} attempts. Skipping.")
+                        logging.info(
+                            "BMS remains blocked for %s (%s) after %s attempts; skipping this city.",
+                            city_name,
+                            resp.status_code,
+                            attempt,
+                        )
                         BMS_RATE_LIMITED_CITIES.add(city_name + "_RATE_LIMIT_" + f"{resp.status_code}: {resp.text[:100]}")
-                        return parsed_shows, child_events_discovered
+                        rate_limited = True
+                        return parsed_shows, child_events_discovered, rate_limited
                 elif resp.status_code == 200:
                     json_data = resp.json()
                     break
                 else:
                     errorCode = f"{resp.status_code}: {resp.text[:100]}"
                     BMS_RATE_LIMITED_CITIES.add(city_name + "_NOT_RATE_LIMIT_" + errorCode)
-                    return parsed_shows, child_events_discovered
+                    return parsed_shows, child_events_discovered, rate_limited
             except Exception as e:
                     logging.debug(f"BMS Unknown Exception fetching {event_code} for {city_name}: {e}")
                     break
                 
         if not json_data: 
             BMS_RATE_LIMITED_CITIES.add(city_name + "_NOT_RATE_LIMIT_" + str(errorCode))
-            return parsed_shows, child_events_discovered
+            return parsed_shows, child_events_discovered, rate_limited
             
         for sd in json_data.get("ShowDetails", []):
             if sd.get("Date") != bms_date_format: continue
@@ -1227,7 +1298,7 @@ class FastBmsScraper:
                         "format": meta.get("format") or "2D", "event_code": evt_code,
                         "lat": v_lat, "lng": v_lng
                     })
-        return parsed_shows, child_events_discovered
+        return parsed_shows, child_events_discovered, rate_limited
 
     def scrape_bms_city_full(self, base_event_code, bms_code, state, city_name, region, show_date):
         reporting_city = get_normalized_city_name_bms(state, city_name)
@@ -1235,30 +1306,34 @@ class FastBmsScraper:
         all_city_results = []
         processed_codes = set([base_event_code])
         
-        base_results, discovered_children = self._fetch_and_parse_shows(
+        base_results, discovered_children, rate_limited = self._fetch_and_parse_shows(
             base_event_code, bms_code, state, city_name, reporting_city, region, bms_date_format, show_date
         )
         all_city_results.extend(base_results)
 
         # --- DYNAMIC FALLBACK LOGIC ---
-        if not all_city_results and not discovered_children:
+        if not rate_limited and not all_city_results and not discovered_children:
             fallback_codes = self._get_fallback_event_codes(base_event_code, bms_code)
             for alt_code in fallback_codes:
                 if alt_code in processed_codes: continue
                 processed_codes.add(alt_code)
                 
-                alt_results, alt_discovered = self._fetch_and_parse_shows(
+                alt_results, alt_discovered, rate_limited = self._fetch_and_parse_shows(
                     alt_code, bms_code, state, city_name, reporting_city, region, bms_date_format, show_date
                 )
                 all_city_results.extend(alt_results)
                 discovered_children.update(alt_discovered)
+                if rate_limited:
+                    break
         # ------------------------------
         
         for child_code, meta in discovered_children.items():
+            if rate_limited:
+                break
             if child_code in processed_codes: continue
             processed_codes.add(child_code)
             
-            child_results, _ = self._fetch_and_parse_shows(
+            child_results, _, rate_limited = self._fetch_and_parse_shows(
                 child_code, bms_code, state, city_name, reporting_city, region, bms_date_format, show_date, meta_map=discovered_children
             )
             all_city_results.extend(child_results)

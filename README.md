@@ -31,6 +31,11 @@ The job is non-interactive:
    automating it. Set the job time limit to 600 seconds and avoid concurrent
    runs.
 
+BookMyShow runs with two workers. On 429 responses it honors `Retry-After`, or
+uses 15- and 30-second backoffs, with at most two retries. On 403 it pauses BMS
+requests for 60 seconds and retries once; if still blocked, that city is
+skipped and reported in the logs. District behavior is unchanged.
+
 The job does not write local report files or keep a local previous-run cache.
 Each run publishes its current scrape to Firebase; it therefore does not do
 the original same-day cumulative merge against a prior local report. Firebase
